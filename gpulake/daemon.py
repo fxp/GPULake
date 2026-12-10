@@ -24,11 +24,33 @@ async def serve(cfg: dict, inventory=None, runner=None):
     store = Store(cfg["server"]["db"])
     holder = {}
     on_exit = lambda *a: holder["c"].on_job_exit(*a)  # noqa: E731
-    inventory = inventory or local_inventory(cfg["server"].get("local_gpus", "auto"), log)
+    backend = str(cfg["server"].get("backend", "cuda")).lower()
+    if inventory is None:
+        rcfg = cfg.get("runner") or {}
+        amd_smi = rcfg.get("amd_smi")
+        if backend == "rocm":
+            from .inventory_extra import RocmInventory
+            inventory = RocmInventory(log, amd_smi_path=amd_smi)
+        elif backend == "mlx":
+            from .inventory_extra import MlxInventory
+            inventory = MlxInventory(log, reserve_fraction=float(rcfg.get("mlx_reserve_fraction", 0.35)))
+        else:
+            inventory = local_inventory(cfg["server"].get("local_gpus", "auto"), log)
     if runner is None:
         from .backends import build
-        local = DockerRunner(cfg["runner"], cfg["server"]["log_dir"], on_exit=on_exit,
-                             instance=cfg["server"]["instance"])
+        if backend == "rocm":
+            from .runner_extra import RocmRunner
+            local = RocmRunner(cfg["runner"], cfg["server"]["log_dir"], on_exit=on_exit,
+                               instance=cfg["server"]["instance"],
+                               render_node=cfg["runner"].get("render_node", "/dev/dri/renderD128"),
+                               rocm_mounts=cfg["runner"].get("rocm_mounts") or [])
+        elif backend == "mlx":
+            from .runner_extra import MlxRunner
+            local = MlxRunner(cfg["runner"], cfg["server"]["log_dir"], on_exit=on_exit,
+                              instance=cfg["server"]["instance"])
+        else:
+            local = DockerRunner(cfg["runner"], cfg["server"]["log_dir"], on_exit=on_exit,
+                                 instance=cfg["server"]["instance"])
         runner = build(cfg, inventory, local, on_exit)   # local GPUs + any `backends:` (RunPod, Vast.ai, ...)
         inventory = runner
     coord = Coordinator(cfg, store, inventory, runner)

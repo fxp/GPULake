@@ -271,4 +271,10 @@ def build(cfg: dict, local_inventory, local_runner, on_exit) -> Backends:
         remotes.append(PodBackend(name, bc, 1000 * (k + 1), cfg["server"]["log_dir"], state_dir,
                                   cfg["server"]["instance"], on_exit,
                                   stop_timeout=int(cfg["runner"].get("stop_timeout", 30)), local=local_runner))
+    # non-CUDA local backends need the inventory (uuid -> index for HIP env vars)
+    if hasattr(local_runner, "set_inventory") and hasattr(local_inventory, "gpus"):
+        try:
+            local_runner.set_inventory(local_inventory)
+        except Exception:
+            pass
     return Backends(local_inventory, local_runner, remotes)

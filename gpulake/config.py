@@ -19,8 +19,12 @@ DEFAULTS: dict = {
         "admin_socket": "~/.gpulake/admin.sock",
         "db": "~/.gpulake/gpulake.db",
         "log_dir": "~/.gpulake/logs",
-        # This host's GPUs (NVML): "auto" uses them if there are any; false for a laptop or CPU server that
-        # only schedules rented GPUs (`backends:`); true to refuse to start without them.
+        # This host's GPUs: backend "cuda" (default) uses NVML; "rocm" uses
+        # amd-smi/rocm-smi/sysfs; "mlx" is Apple Silicon unified memory.
+        "backend": "cuda",
+        # Only for backend "cuda": "auto" uses the GPUs if there are any; false for
+        # a laptop or CPU server that only schedules rented GPUs (`backends:`);
+        # true to refuse to start without them.
         "local_gpus": "auto",
         "tick": "2s",
         "sample_every": "5s",   # pool GPU utilization samples for `gpuctl report` (0 = off)
