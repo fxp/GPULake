@@ -57,9 +57,8 @@ class RocmInventory:
             self.log.info("rocm inventory: tool=%s driver=%s amd_smi=%s", self.tool, self.driver, self.amd_smi)
 
     # ---- static
-    def _gpus_sysfs(self) -> list[GpuInfo]:
+    def _gpus_sysfs(self, base: str = "/sys/class/drm") -> list[GpuInfo]:
         out = []
-        base = "/sys/class/drm"
         if not os.path.isdir(base):
             return out
         idx = 0

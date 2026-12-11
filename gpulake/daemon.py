@@ -29,23 +29,23 @@ async def serve(cfg: dict, inventory=None, runner=None):
         rcfg = cfg.get("runner") or {}
         amd_smi = rcfg.get("amd_smi")
         if backend == "rocm":
-            from .inventory_extra import RocmInventory
+            from .inventory_amd_mlx import RocmInventory
             inventory = RocmInventory(log, amd_smi_path=amd_smi)
         elif backend == "mlx":
-            from .inventory_extra import MlxInventory
+            from .inventory_amd_mlx import MlxInventory
             inventory = MlxInventory(log, reserve_fraction=float(rcfg.get("mlx_reserve_fraction", 0.35)))
         else:
             inventory = local_inventory(cfg["server"].get("local_gpus", "auto"), log)
     if runner is None:
         from .backends import build
         if backend == "rocm":
-            from .runner_extra import RocmRunner
+            from .runners_amd_mlx import RocmRunner
             local = RocmRunner(cfg["runner"], cfg["server"]["log_dir"], on_exit=on_exit,
                                instance=cfg["server"]["instance"],
                                render_node=cfg["runner"].get("render_node", "/dev/dri/renderD128"),
                                rocm_mounts=cfg["runner"].get("rocm_mounts") or [])
         elif backend == "mlx":
-            from .runner_extra import MlxRunner
+            from .runners_amd_mlx import MlxRunner
             local = MlxRunner(cfg["runner"], cfg["server"]["log_dir"], on_exit=on_exit,
                               instance=cfg["server"]["instance"])
         else:

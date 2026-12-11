@@ -79,12 +79,10 @@ class RocmRunner(DockerRunner):
         # The job must run on a ROCm-capable image (the sandbox's image may not
         # have the ROCm userspace). Mount the host's ROCm SDK dirs read-only so
         # host-built venvs work inside the job.
+        # A sandbox image rarely has the ROCm userspace: run on a ROCm base image
+        # instead, with the host's SDK / venv dirs mounted read-only (below).
         want_rocm_image = self.cfg.get("default_image")
-        if want_rocm_image:
-            import logging
-            logging.getLogger("gpulake.runner").info(
-                "J%d: using ROCm base image %s instead of sandbox image %s",
-                job_id, want_rocm_image, sb.image[:60])
+        if want_rocm_image and sb.image != want_rocm_image:
             sb = replace(sb, image=want_rocm_image)
         orig_sh = runner_mod.sh
 
@@ -103,9 +101,6 @@ class RocmRunner(DockerRunner):
 
         runner_mod.sh = amd_sh
         try:
-            import logging
-            logging.getLogger("gpulake.runner").info(
-                "rocm start J%d: gpu_args=%s", job_id, self._pending_gpu_args)
             return await super().start(job_id, lease_id, gpu_uuids, sb, argv, cwd, env, user,
                                        snapshot=snapshot, pretaken=pretaken)
         finally:
@@ -126,6 +121,7 @@ class NativeRunner:
         self._tasks: dict[int, asyncio.Task] = {}
         self._procs: dict[int, asyncio.subprocess.Process] = {}
         self._pgids: dict[int, int] = {}
+        os.makedirs(log_dir, exist_ok=True)
 
     # -- inventory hook (set by backends.build)
     def _inventory_gpus(self):
@@ -191,6 +187,7 @@ class MlxRunner(NativeRunner):
         super().__init__(rcfg, log_dir, on_exit, instance)
         self.work_root = os.path.expanduser(rcfg.get("work_root", work_root))
         os.makedirs(self.work_root, exist_ok=True)
+        os.makedirs(log_dir, exist_ok=True)
 
     # -- snapshots: zip the sandbox's workspace instead of a docker commit
     def snapshot_path(self, job_id: int) -> str:
